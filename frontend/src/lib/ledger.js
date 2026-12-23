@@ -32,10 +32,9 @@ export function validate(form) {
 }
 
 export function money(value) {
-  const digits = Number.isInteger(value) ? 0 : 2;
   const text = Math.abs(value).toLocaleString('en-PK', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
   return `${value < 0 ? '−' : ''}Rs ${text}`;
 }
@@ -74,9 +73,23 @@ const SORTS = {
   lowest: (a, b) => a.amount - b.amount || a.id - b.id,
 };
 
-export function applyFilters(expenses, { search, category, type, month, sort }) {
+/** The chosen month, or a from/to date range. Either end of the range may be empty. */
+export const inPeriod = (expenses, { month, from, to }) =>
+  inMonth(expenses, month).filter((item) => (!from || item.date >= from) && (!to || item.date <= to));
+
+export function periodLabel({ month, from, to }) {
+  const full = (iso) => `${shortDate(iso)} ${iso.slice(0, 4)}`;
+  if (month) return monthName(month);
+  if (from && to) return `${full(from)} to ${full(to)}`;
+  if (from) return `from ${full(from)}`;
+  if (to) return `up to ${full(to)}`;
+  return 'all time';
+}
+
+export function applyFilters(expenses, filters) {
+  const { search, category, type, sort } = filters;
   const needle = search.trim().toLowerCase();
-  return inMonth(expenses, month)
+  return inPeriod(expenses, filters)
     .filter((item) => !category || item.category === category)
     .filter((item) => !type || item.type === type)
     .filter((item) => !needle || item.title.toLowerCase().includes(needle))
@@ -108,3 +121,25 @@ export function toCSV(expenses) {
     .map((row) => row.map(cell).join(','))
     .join('\r\n');
 }
+
+
+/** Everything the monthly report shows, from the full list of records. */
+export function monthReport(expenses, month) {
+  const items = inMonth(expenses, month);
+  const [year, number] = month.split('-').map(Number);
+  const previous = new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
+  const spent = items.filter((i) => i.type === 'Expense');
+  return {
+    month,
+    count: items.length,
+    ...totals(items),
+    largest: spent.reduce((top, i) => (!top || i.amount > top.amount ? i : top), null),
+    categories: byCategory(items),
+    previous,
+    previousExpense: totals(inMonth(expenses, previous)).expense,
+    items,
+  };
+}
+
+/** Days from `today` until `date`: negative when it is overdue. */
+export const daysUntil = (date, today = todayISO()) => Math.round((utcDate(date) - utcDate(today)) / 86_400_000);

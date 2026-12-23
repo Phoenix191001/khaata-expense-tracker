@@ -1,12 +1,26 @@
 import ExpenseItem from './ExpenseItem.jsx';
 import { money, totals } from '../lib/ledger.js';
 
-export default function ExpenseList({ expenses, total, onEdit, onDelete, onExport }) {
+export default function ExpenseList({ expenses, total, onEdit, onDelete, onExport, onAdd, onReset }) {
   if (total === 0) {
-    return <p className="empty">Your ledger is empty. Add your first entry with the form.</p>;
+    return (
+      <div className="empty">
+        <p>Your ledger is empty. No income or expenses have been recorded yet.</p>
+        <button type="button" className="button primary" onClick={onAdd}>
+          Add your first entry
+        </button>
+      </div>
+    );
   }
   if (expenses.length === 0) {
-    return <p className="empty">No entries match these filters. Clear the filters to see everything.</p>;
+    return (
+      <div className="empty">
+        <p>No entries match your search and filters.</p>
+        <button type="button" className="button" onClick={onReset}>
+          Show all entries
+        </button>
+      </div>
+    );
   }
   const shown = totals(expenses);
   return (

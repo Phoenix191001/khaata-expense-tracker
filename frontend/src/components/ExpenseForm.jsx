@@ -11,7 +11,7 @@ const fromExpense = (e) => ({
 });
 
 /** Used for both adding (no `expense`) and editing (pre-filled with `expense`). */
-export default function ExpenseForm({ expense, onSubmit, onCancel, submitLabel }) {
+export default function ExpenseForm({ expense, onSubmit, onCancel, submitLabel, dateLabel = 'Date' }) {
   const [form, setForm] = useState(() => (expense ? fromExpense(expense) : blank()));
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState('');
@@ -52,6 +52,7 @@ export default function ExpenseForm({ expense, onSubmit, onCancel, submitLabel }
     name,
     value: form[name],
     onChange: set(name),
+    'aria-required': true,
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': errors[name] ? `${id}-${name}-error` : undefined,
   });
@@ -64,8 +65,9 @@ export default function ExpenseForm({ expense, onSubmit, onCancel, submitLabel }
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
+      <p className="muted">Fields marked * are required.</p>
       <fieldset className="segmented">
-        <legend>Type</legend>
+        <legend>Type *</legend>
         {TYPES.map((type) => (
           <label key={type} className={form.type === type ? `on ${type.toLowerCase()}` : ''}>
             <input type="radio" name="type" value={type} checked={form.type === type} onChange={set('type')} />
@@ -75,19 +77,19 @@ export default function ExpenseForm({ expense, onSubmit, onCancel, submitLabel }
       </fieldset>
 
       <div>
-        <label htmlFor={`${id}-title`}>Title</label>
+        <label htmlFor={`${id}-title`}>Title *</label>
         <input {...field('title')} maxLength={100} placeholder="e.g. Hostel rent" autoComplete="off" />
         {problem('title')}
       </div>
 
       <div className="pair">
         <div>
-          <label htmlFor={`${id}-amount`}>Amount (Rs)</label>
+          <label htmlFor={`${id}-amount`}>Amount (Rs) *</label>
           <input {...field('amount')} inputMode="decimal" placeholder="0" autoComplete="off" />
           {problem('amount')}
         </div>
         <div>
-          <label htmlFor={`${id}-category`}>Category</label>
+          <label htmlFor={`${id}-category`}>Category *</label>
           <select {...field('category')}>
             {CATEGORIES.map((c) => (
               <option key={c}>{c}</option>
@@ -98,7 +100,7 @@ export default function ExpenseForm({ expense, onSubmit, onCancel, submitLabel }
       </div>
 
       <div>
-        <label htmlFor={`${id}-date`}>Date</label>
+        <label htmlFor={`${id}-date`}>{dateLabel} *</label>
         <input {...field('date')} type="date" min="2000-01-01" max="2100-12-31" />
         {problem('date')}
       </div>
