@@ -1,30 +1,17 @@
 import Icon from './Icon.jsx';
+import Waves from './Waves.jsx';
 import { money } from '../lib/ledger.js';
-
-/** A tiny trend line under a figure. The figure itself carries the value. */
-function Spark({ values }) {
-  if (values.length < 2) return null;
-  const low = Math.min(...values);
-  const range = Math.max(...values) - low || 1;
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * 100},${26 - ((v - low) / range) * 22}`).join(' ');
-  return (
-    <svg className="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
-      <polygon points={`0,28 ${points} 100,28`} />
-      <polyline points={points} />
-    </svg>
-  );
-}
 
 function Delta({ delta, upIsGood }) {
   if (!delta) return null;
   const { now, before, label } = delta;
-  if (!before) return <p className="delta muted">No earlier data to compare</p>;
+  if (!before) return <p className="delta">No earlier month to compare</p>;
   const change = ((now - before) / Math.abs(before)) * 100;
   const up = change >= 0;
   return (
     <p className="delta">
       <span className={up === upIsGood ? 'good' : 'bad'}>
-        <Icon name={up ? 'up' : 'down'} size={13} />
+        <Icon name={up ? 'up' : 'down'} size={14} />
         {Math.abs(change).toFixed(1)}%
       </span>
       {label}
@@ -32,22 +19,24 @@ function Delta({ delta, upIsGood }) {
   );
 }
 
-/** Balance, income and expense for the chosen period; `trend` and `compare` come from monthly totals. */
-export default function SummaryCards({ totals, period, trend, compare, children }) {
-  const cards = [
-    { id: 'balance', title: 'Balance', icon: 'wallet', upIsGood: true },
-    { id: 'income', title: 'Total income', icon: 'down', upIsGood: true },
-    { id: 'expense', title: 'Total expense', icon: 'up', upIsGood: false },
-  ];
+const CARDS = [
+  { id: 'balance', title: 'Total balance', upIsGood: true },
+  { id: 'income', title: 'Income', icon: 'income', upIsGood: true },
+  { id: 'expense', title: 'Expenses', icon: 'up', upIsGood: false },
+];
+
+/** Balance, income and expense for the chosen period, with the month-on-month change. */
+export default function SummaryCards({ totals, period, compare }) {
   return (
     <section className="summary" aria-label={`Summary for ${period}`}>
-      {cards.map((card) => (
+      {CARDS.map((card) => (
         <article key={card.id} className={`card card-${card.id}`}>
-          <span className="card-icon">
-            <Icon name={card.icon} />
-          </span>
-          <h2>{card.title}</h2>
-          <p className={`figure ${totals[card.id] < 0 ? 'out' : ''}`} data-testid={card.id}>
+          {card.id === 'balance' && <Waves />}
+          <h2>
+            {card.icon && <Icon name={card.icon} size={26} />}
+            {card.title}
+          </h2>
+          <p className="figure" data-testid={card.id}>
             {money(totals[card.id])}
           </p>
           <p className="period">{period}</p>
@@ -55,10 +44,8 @@ export default function SummaryCards({ totals, period, trend, compare, children 
             delta={compare && { now: compare.now[card.id], before: compare.before?.[card.id], label: compare.label }}
             upIsGood={card.upIsGood}
           />
-          <Spark values={trend.map((m) => m[card.id])} />
         </article>
       ))}
-      {children}
     </section>
   );
 }

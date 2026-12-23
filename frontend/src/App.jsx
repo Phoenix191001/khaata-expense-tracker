@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar, { VIEWS } from './components/Sidebar.jsx';
 import Icon from './components/Icon.jsx';
 import ExpenseItem from './components/ExpenseItem.jsx';
-import { BudgetCards, CategoryDonut, IncomeExpense, SpendingTrend } from './components/Charts.jsx';
+import { CategoryDonut, IncomeExpense, SpendingTrend } from './components/Charts.jsx';
+import { BudgetRing, CategoryCards, NextPayment } from './components/OverviewCards.jsx';
 import SummaryCards from './components/SummaryCards.jsx';
 import ExpenseForm from './components/ExpenseForm.jsx';
 import FilterBar from './components/FilterBar.jsx';
@@ -17,11 +18,9 @@ import MonthlyReport from './components/MonthlyReport.jsx';
 import { api, session, whenSessionExpires } from './lib/api.js';
 import {
   applyFilters,
-  byMonth,
   daysUntil,
   inMonth,
   inPeriod,
-  money,
   monthName,
   monthsIn,
   periodLabel,
@@ -30,16 +29,16 @@ import {
   totals,
 } from './lib/ledger.js';
 
+const THEME_KEY = 'khaata-look';
 const NO_FILTERS = { search: '', category: '', type: '', month: '', from: '', to: '', sort: 'newest' };
 
+/** Dark is the main look; a visitor's own choice is remembered. */
 function initialTheme() {
   try {
-    const saved = localStorage.getItem('khaata-theme');
-    if (saved) return saved;
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
   } catch {
-    /* storage can be blocked; fall through to the system setting */
+    return 'dark'; // storage can be blocked
   }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 const viewFromHash = () => {
@@ -121,7 +120,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem('khaata-theme', theme);
+      localStorage.setItem(THEME_KEY, theme);
     } catch {
       /* not important if it cannot be saved */
     }
@@ -232,7 +231,6 @@ export default function App() {
     URL.revokeObjectURL(link.href);
   }
 
-  const monthly = byMonth(expenses, 12);
   const ranged = Boolean(filters.from || filters.to);
   const previousMonth = new Date(Date.UTC(Number(budgetMonth.slice(0, 4)), Number(budgetMonth.slice(5)) - 2, 1))
     .toISOString()
@@ -249,16 +247,13 @@ export default function App() {
   const budgetSpent = totals(
     inMonth(expenses, budgetMonth).filter((e) => budgets.some((b) => b.category === e.category)),
   ).expense;
-  const budgetUsed = budgetTotal ? Math.round((budgetSpent / budgetTotal) * 100) : 0;
   const due = reminders.filter((r) => daysUntil(r.next_date) <= 7).length;
   const recent = applyFilters(periodExpenses, NO_FILTERS).slice(0, 6);
-  const title = view === 'overview' ? (user ? `Welcome back, ${user.username}` : 'Welcome to Khaata') : VIEWS.find((v) => v.id === view).label;
-
-  const cards = (children) => (
-    <SummaryCards totals={summary} period={periodLabel(current)} trend={monthly} compare={compare}>
-      {children}
-    </SummaryCards>
-  );
+  const cards = <SummaryCards totals={summary} period={periodLabel(current)} compare={compare} />;
+  const pickCategory = (category) => {
+    setFilters({ ...filters, category: filters.category === category ? '' : category });
+    window.location.hash = 'transactions';
+  };
   const reminderList = (
     <Reminders
       reminders={reminders}
@@ -273,65 +268,54 @@ export default function App() {
       expenses={periodExpenses}
       period={periodLabel(current)}
       category={filters.category}
-      onPick={(category) => {
-        setFilters({ ...filters, category: filters.category === category ? '' : category });
-        window.location.hash = 'transactions';
-      }}
+      onPick={pickCategory}
     />
   );
 
   const pages = {
     overview: () => (
       <>
-        {cards(
-          <article className="card card-budget">
-            <span className="card-icon">
-              <Icon name="target" />
-            </span>
-            <h2>Budget used</h2>
-            <p className="figure">{budgetTotal ? `${budgetUsed}%` : 'Not set'}</p>
-            <p className="period">{monthName(budgetMonth)}</p>
-            <span className="bar">
-              <i className={budgetUsed > 100 ? 'fill-over' : ''} style={{ width: `${Math.min(100, budgetUsed)}%` }} />
-            </span>
-            <p className="delta muted">
-              {money(budgetSpent)} of {money(budgetTotal)}
-            </p>
-          </article>,
-        )}
-        <div className="grid-2">
-          {donut}
-          <SpendingTrend expenses={expenses} month={budgetMonth} />
-        </div>
-        <BudgetCards expenses={expenses} month={budgetMonth} budgets={budgets} />
-        <div className="grid-wide">
-          <section className="panel" aria-labelledby="recent-heading">
-            <div className="panel-head">
-              <h2 id="recent-heading">Recent transactions</h2>
-              <a href="#transactions">View all</a>
-            </div>
-            {recent.length === 0 ? (
-              <div className="empty">
-                <p>Your ledger is empty. No income or expenses have been recorded yet.</p>
-                <button type="button" className="button primary" onClick={() => setDialog('entry')}>
-                  Add your first entry
-                </button>
-              </div>
-            ) : (
-              <ul className="ledger">
-                {recent.map((expense) => (
-                  <ExpenseItem key={expense.id} expense={expense} />
-                ))}
-              </ul>
-            )}
-          </section>
+        {cards}
+        <div className="grid-mid">
           <IncomeExpense expenses={expenses} />
+          <div className="stack">
+            <BudgetRing spent={budgetSpent} total={budgetTotal} month={budgetMonth} />
+            <NextPayment reminders={reminders} />
+          </div>
         </div>
+        <CategoryCards
+          expenses={periodExpenses}
+          period={periodLabel(current)}
+          onPick={(category) => {
+            setFilters({ ...filters, category });
+            window.location.hash = 'transactions';
+          }}
+        />
+        <section className="panel" aria-labelledby="recent-heading">
+          <div className="panel-head">
+            <h2 id="recent-heading">Recent transactions</h2>
+            <a href="#transactions">View all</a>
+          </div>
+          {recent.length === 0 ? (
+            <div className="empty">
+              <p>Your ledger is empty. No income or expenses have been recorded yet.</p>
+              <button type="button" className="button primary" onClick={() => setDialog('entry')}>
+                Add your first entry
+              </button>
+            </div>
+          ) : (
+            <ul className="ledger">
+              {recent.map((expense) => (
+                <ExpenseItem key={expense.id} expense={expense} />
+              ))}
+            </ul>
+          )}
+        </section>
       </>
     ),
     transactions: () => (
       <>
-        {cards()}
+        {cards}
         <section className="panel book" aria-labelledby="ledger-heading">
           <h2 id="ledger-heading">Ledger</h2>
           <FilterBar filters={current} months={months} onChange={setFilters} onReset={resetFilters} active={active} />
@@ -364,29 +348,52 @@ export default function App() {
           initial={budgetMonth}
           onDownload={(report) => exportCSV(report.items, report.month)}
         />
-        <IncomeExpense expenses={expenses} />
+        <div className="stack">
+          <SpendingTrend expenses={expenses} month={budgetMonth} />
+          <IncomeExpense expenses={expenses} />
+        </div>
       </div>
     ),
   };
 
   return (
     <div className="app">
-      <Sidebar
-        view={view}
-        due={due}
-        theme={theme}
-        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        user={user}
-        onSignIn={() => setDialog('auth')}
-        onSignOut={() => switchUser(null, 'Signed out. Showing the shared demo.')}
-      />
+      <Sidebar view={view} />
       <div className="content">
+        <header className="utility">
+          <p className="brand">Khaata</p>
+          <a className="round" href="#reminders" aria-label={`Reminders, ${due} due within 7 days`}>
+            <Icon name="bell" />
+            {due > 0 && <span className="dot-badge">{due}</span>}
+          </a>
+          <button
+            type="button"
+            className="round"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'theme'} />
+          </button>
+          <button
+            type="button"
+            className="account"
+            onClick={() => (user ? switchUser(null, 'Signed out. Showing the shared demo.') : setDialog('auth'))}
+          >
+            <Icon name="user" />
+            {user ? 'Sign out' : 'Sign in'}
+          </button>
+        </header>
         <div className="topbar">
           <div>
-            <h1>{title}</h1>
-            <p className="muted">
-              {user ? 'Your own income, spending and budgets.' : 'You are viewing shared sample data.'}
-            </p>
+            {view === 'overview' ? (
+              <>
+                <h1>Hi {user ? user.username : 'there'},</h1>
+                <p className="lead">Here’s your financial overview.</p>
+              </>
+            ) : (
+              <h1>{VIEWS.find((v) => v.id === view).label}</h1>
+            )}
           </div>
           {!loading && !loadError && (
             <div className="topbar-actions">

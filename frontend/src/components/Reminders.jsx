@@ -1,8 +1,6 @@
 import { useState } from 'react';
+import { dueText } from './OverviewCards.jsx';
 import { daysUntil, money, shortDate } from '../lib/ledger.js';
-
-const when = (days) =>
-  days < 0 ? `Overdue by ${-days} ${days === -1 ? 'day' : 'days'}` : days === 0 ? 'Due today' : `Due in ${days} ${days === 1 ? 'day' : 'days'}`;
 
 /** Payments that repeat every month. */
 export default function Reminders({ reminders, onAdd, onRecord, onSkip, onRemove }) {
@@ -36,7 +34,7 @@ export default function Reminders({ reminders, onAdd, onRecord, onSkip, onRemove
             <li key={r.id}>
               <p className="entry-title">{r.title}</p>
               <p className={days <= 0 ? 'out' : 'muted'}>
-                {when(days)} ({shortDate(r.next_date)}). {r.type} {money(r.amount)}
+                {dueText(days)} ({shortDate(r.next_date)}). {r.type} {money(r.amount)}
               </p>
               <div className="entry-actions">
                 <button type="button" disabled={busy === r.id} onClick={() => run(r.id, () => onRecord(r.id))} aria-label={`Record ${r.title}`}>

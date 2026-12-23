@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import Icon from './Icon.jsx';
 import { byCategory, byMonth, dailySpend, money, monthName, shortDate } from '../lib/ledger.js';
 
 const short = (value) =>
@@ -151,13 +150,10 @@ export function SpendingTrend({ expenses, month }) {
 export function IncomeExpense({ expenses }) {
   const months = byMonth(expenses);
   const max = ceiling(Math.max(0, ...months.flatMap((m) => [m.income, m.expense])));
-  if (months.length === 0) return null;
   return (
-    <section className="panel" aria-labelledby="by-month">
-      <h2 id="by-month">Income and expense</h2>
-      <p className="legend">
-        <span className="key col-in" /> Income <span className="key col-out" /> Expense
-      </p>
+    <section className="panel months-panel" aria-labelledby="by-month">
+      <h2 id="by-month">Monthly overview</h2>
+      {months.length === 0 && <p className="muted">Your monthly income and expenses will show here.</p>}
       <div className="months">
         <div className="axis" aria-hidden="true">
           {[1, 0.75, 0.5, 0.25, 0].map((step) => (
@@ -180,45 +176,9 @@ export function IncomeExpense({ expenses }) {
           </figure>
         ))}
       </div>
-    </section>
-  );
-}
-
-/** Budget progress at a glance; the Budgets page is where limits are edited. */
-export function BudgetCards({ expenses, month, budgets }) {
-  const spent = byCategory(expenses.filter((e) => e.date.startsWith(month)));
-  return (
-    <section className="panel" aria-labelledby="budget-overview">
-      <div className="panel-head">
-        <h2 id="budget-overview">Budget overview, {monthName(month)}</h2>
-        <a href="#budgets">Manage budgets</a>
-      </div>
-      {budgets.length === 0 ? (
-        <p className="muted">No budgets yet. Set one on the Budgets page.</p>
-      ) : (
-        <ul className="budget-cards">
-          {spent.map(({ category, total }) => {
-            const budget = budgets.find((b) => b.category === category);
-            if (!budget) return null;
-            const used = Math.round((total / budget.amount) * 100);
-            return (
-              <li key={category} className={`fill-${category.toLowerCase()}`}>
-                <span className="badge-icon">
-                  <Icon name={category} />
-                </span>
-                <h3>{category}</h3>
-                <p className="muted">
-                  {money(total)} of {money(budget.amount)}
-                </p>
-                <span className="bar">
-                  <i style={{ width: `${Math.min(100, used)}%` }} />
-                </span>
-                <p className={`used ${used > 100 ? 'out' : ''}`}>{used > 100 ? `Over budget, ${used}%` : `${used}% used`}</p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <p className="legend">
+        <span className="key col-in" /> Income <span className="key col-out" /> Expenses
+      </p>
     </section>
   );
 }
