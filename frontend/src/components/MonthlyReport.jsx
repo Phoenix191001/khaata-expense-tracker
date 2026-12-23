@@ -7,7 +7,7 @@ export default function MonthlyReport({ expenses, budgets, months, initial, onDo
   const change = Math.round((report.expense - report.previousExpense) * 100) / 100;
 
   return (
-    <div className="report">
+    <div className="panel report">
       <label>
         Report month
         <select value={month} onChange={(e) => setMonth(e.target.value)}>

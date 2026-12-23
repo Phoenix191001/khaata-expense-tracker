@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Header from './components/Header.jsx';
+import Sidebar, { VIEWS } from './components/Sidebar.jsx';
+import Icon from './components/Icon.jsx';
+import ExpenseItem from './components/ExpenseItem.jsx';
+import { BudgetCards, CategoryDonut, IncomeExpense, SpendingTrend } from './components/Charts.jsx';
 import SummaryCards from './components/SummaryCards.jsx';
 import ExpenseForm from './components/ExpenseForm.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import ExpenseList from './components/ExpenseList.jsx';
-import Insights from './components/Insights.jsx';
 import Modal from './components/Modal.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
 import { ErrorMessage, Loading, Toast } from './components/Status.jsx';
@@ -13,7 +15,20 @@ import Budgets from './components/Budgets.jsx';
 import Reminders from './components/Reminders.jsx';
 import MonthlyReport from './components/MonthlyReport.jsx';
 import { api, session, whenSessionExpires } from './lib/api.js';
-import { applyFilters, inPeriod, monthsIn, periodLabel, toCSV, todayISO, totals } from './lib/ledger.js';
+import {
+  applyFilters,
+  byMonth,
+  daysUntil,
+  inMonth,
+  inPeriod,
+  money,
+  monthName,
+  monthsIn,
+  periodLabel,
+  toCSV,
+  todayISO,
+  totals,
+} from './lib/ledger.js';
 
 const NO_FILTERS = { search: '', category: '', type: '', month: '', from: '', to: '', sort: 'newest' };
 
@@ -27,7 +42,13 @@ function initialTheme() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+const viewFromHash = () => {
+  const id = window.location.hash.slice(1);
+  return VIEWS.some((v) => v.id === id) ? id : 'overview';
+};
+
 export default function App() {
+  const [view, setView] = useState(viewFromHash);
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -40,7 +61,7 @@ export default function App() {
   const [user, setUser] = useState(() => session.read()?.user || null);
   const [budgets, setBudgets] = useState([]);
   const [reminders, setReminders] = useState([]);
-  const [dialog, setDialog] = useState(''); // 'auth', 'reminder' or 'report'
+  const [dialog, setDialog] = useState(''); // 'auth', 'entry' or 'reminder'
   // Only the newest load may update the screen (the user can sign in or out mid-request).
   const latest = useRef(0);
 
@@ -87,6 +108,16 @@ export default function App() {
     load();
   }, [load]);
 
+  // Each page has its own address (#budgets), so reload and the back button work.
+  useEffect(() => {
+    const follow = () => {
+      setView(viewFromHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
@@ -126,6 +157,7 @@ export default function App() {
   async function addExpense(data) {
     const created = await api.create(data);
     setExpenses((list) => [created, ...list]);
+    setDialog('');
     announce('added', created);
   }
 
@@ -200,89 +232,193 @@ export default function App() {
     URL.revokeObjectURL(link.href);
   }
 
+  const monthly = byMonth(expenses, 12);
+  const ranged = Boolean(filters.from || filters.to);
+  const previousMonth = new Date(Date.UTC(Number(budgetMonth.slice(0, 4)), Number(budgetMonth.slice(5)) - 2, 1))
+    .toISOString()
+    .slice(0, 7);
+  // Month-on-month change. Not shown for a custom date range, which has no "previous month".
+  const compare = ranged
+    ? null
+    : {
+        now: totals(inMonth(expenses, budgetMonth)),
+        before: months.includes(previousMonth) ? totals(inMonth(expenses, previousMonth)) : null,
+        label: `${monthName(budgetMonth, 'short')} vs ${monthName(previousMonth, 'short')}`,
+      };
+  const budgetTotal = budgets.reduce((sum, b) => sum + b.amount, 0);
+  const budgetSpent = totals(
+    inMonth(expenses, budgetMonth).filter((e) => budgets.some((b) => b.category === e.category)),
+  ).expense;
+  const budgetUsed = budgetTotal ? Math.round((budgetSpent / budgetTotal) * 100) : 0;
+  const due = reminders.filter((r) => daysUntil(r.next_date) <= 7).length;
+  const recent = applyFilters(periodExpenses, NO_FILTERS).slice(0, 6);
+  const title = view === 'overview' ? (user ? `Welcome back, ${user.username}` : 'Welcome to Khaata') : VIEWS.find((v) => v.id === view).label;
+
+  const cards = (children) => (
+    <SummaryCards totals={summary} period={periodLabel(current)} trend={monthly} compare={compare}>
+      {children}
+    </SummaryCards>
+  );
+  const reminderList = (
+    <Reminders
+      reminders={reminders}
+      onAdd={() => setDialog('reminder')}
+      onRecord={(id) => moveReminder(api.recordReminder, id, 'Payment recorded in the ledger')}
+      onSkip={(id) => moveReminder(api.skipReminder, id, 'Moved to next month')}
+      onRemove={removeReminder}
+    />
+  );
+  const donut = (
+    <CategoryDonut
+      expenses={periodExpenses}
+      period={periodLabel(current)}
+      category={filters.category}
+      onPick={(category) => {
+        setFilters({ ...filters, category: filters.category === category ? '' : category });
+        window.location.hash = 'transactions';
+      }}
+    />
+  );
+
+  const pages = {
+    overview: () => (
+      <>
+        {cards(
+          <article className="card card-budget">
+            <span className="card-icon">
+              <Icon name="target" />
+            </span>
+            <h2>Budget used</h2>
+            <p className="figure">{budgetTotal ? `${budgetUsed}%` : 'Not set'}</p>
+            <p className="period">{monthName(budgetMonth)}</p>
+            <span className="bar">
+              <i className={budgetUsed > 100 ? 'fill-over' : ''} style={{ width: `${Math.min(100, budgetUsed)}%` }} />
+            </span>
+            <p className="delta muted">
+              {money(budgetSpent)} of {money(budgetTotal)}
+            </p>
+          </article>,
+        )}
+        <div className="grid-2">
+          {donut}
+          <SpendingTrend expenses={expenses} month={budgetMonth} />
+        </div>
+        <BudgetCards expenses={expenses} month={budgetMonth} budgets={budgets} />
+        <div className="grid-wide">
+          <section className="panel" aria-labelledby="recent-heading">
+            <div className="panel-head">
+              <h2 id="recent-heading">Recent transactions</h2>
+              <a href="#transactions">View all</a>
+            </div>
+            {recent.length === 0 ? (
+              <div className="empty">
+                <p>Your ledger is empty. No income or expenses have been recorded yet.</p>
+                <button type="button" className="button primary" onClick={() => setDialog('entry')}>
+                  Add your first entry
+                </button>
+              </div>
+            ) : (
+              <ul className="ledger">
+                {recent.map((expense) => (
+                  <ExpenseItem key={expense.id} expense={expense} />
+                ))}
+              </ul>
+            )}
+          </section>
+          <IncomeExpense expenses={expenses} />
+        </div>
+      </>
+    ),
+    transactions: () => (
+      <>
+        {cards()}
+        <section className="panel book" aria-labelledby="ledger-heading">
+          <h2 id="ledger-heading">Ledger</h2>
+          <FilterBar filters={current} months={months} onChange={setFilters} onReset={resetFilters} active={active} />
+          <ExpenseList
+            expenses={shown}
+            total={expenses.length}
+            onEdit={setEditing}
+            onDelete={setDeleting}
+            onExport={() => exportCSV()}
+            onReset={resetFilters}
+            onAdd={() => setDialog('entry')}
+          />
+        </section>
+      </>
+    ),
+    budgets: () => (
+      <div className="grid-2">
+        <Budgets expenses={expenses} month={budgetMonth} budgets={budgets} onSave={saveBudget} onRemove={removeBudget} />
+        {donut}
+      </div>
+    ),
+    reminders: () => <div className="narrow">{reminderList}</div>,
+    reports: () => (
+      <div className="grid-2">
+        <MonthlyReport
+          key={budgetMonth}
+          expenses={expenses}
+          budgets={budgets}
+          months={reportMonths}
+          initial={budgetMonth}
+          onDownload={(report) => exportCSV(report.items, report.month)}
+        />
+        <IncomeExpense expenses={expenses} />
+      </div>
+    ),
+  };
+
   return (
-    <>
-      <Header
+    <div className="app">
+      <Sidebar
+        view={view}
+        due={due}
         theme={theme}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         user={user}
         onSignIn={() => setDialog('auth')}
         onSignOut={() => switchUser(null, 'Signed out. Showing the shared demo.')}
       />
-      <main className="wrap">
-        <h1 className="sr-only">Khaata personal expense tracker</h1>
-        {loading ? (
-          <Loading />
-        ) : loadError ? (
-          <ErrorMessage message={loadError} onRetry={load} />
-        ) : (
-          <>
-            <SummaryCards totals={summary} period={periodLabel(current)} />
-            <div className="layout">
-              <aside className="side">
-                <section className="panel" aria-labelledby="add-heading">
-                  <h2 id="add-heading">Add an entry</h2>
-                  <ExpenseForm key={user?.id || 'demo'} onSubmit={addExpense} submitLabel="Add entry" />
-                </section>
-                <Reminders
-                  reminders={reminders}
-                  onAdd={() => setDialog('reminder')}
-                  onRecord={(id) => moveReminder(api.recordReminder, id, 'Payment recorded in the ledger')}
-                  onSkip={(id) => moveReminder(api.skipReminder, id, 'Moved to next month')}
-                  onRemove={removeReminder}
-                />
-              </aside>
-              <section className="book" aria-labelledby="ledger-heading">
-                <h2 id="ledger-heading">Ledger</h2>
-                <FilterBar
-                  filters={current}
-                  months={months}
-                  onChange={setFilters}
-                  onReset={resetFilters}
-                  active={active}
-                />
-                <ExpenseList
-                  expenses={shown}
-                  total={expenses.length}
-                  onEdit={setEditing}
-                  onDelete={setDeleting}
-                  onExport={() => exportCSV()}
-                  onReset={resetFilters}
-                  onAdd={() => document.querySelector('.side input[name="title"]')?.focus()}
-                />
-              </section>
-              <aside className="insights">
-                <Insights
-                  periodExpenses={periodExpenses}
-                  allExpenses={expenses}
-                  category={filters.category}
-                  onPickCategory={(category) => setFilters({ ...filters, category })}
-                />
-                <Budgets
-                  expenses={expenses}
-                  month={budgetMonth}
-                  budgets={budgets}
-                  onSave={saveBudget}
-                  onRemove={removeBudget}
-                />
-                <section className="panel" aria-labelledby="report-heading">
-                  <h2 id="report-heading">Monthly report</h2>
-                  <button type="button" className="button" onClick={() => setDialog('report')}>
-                    View report
-                  </button>
-                </section>
-              </aside>
+      <div className="content">
+        <div className="topbar">
+          <div>
+            <h1>{title}</h1>
+            <p className="muted">
+              {user ? 'Your own income, spending and budgets.' : 'You are viewing shared sample data.'}
+            </p>
+          </div>
+          {!loading && !loadError && (
+            <div className="topbar-actions">
+              <label>
+                <span className="sr-only">Period</span>
+                <select value={month} onChange={(e) => setFilters({ ...filters, month: e.target.value, from: '', to: '' })}>
+                  <option value="">{ranged ? 'Custom dates' : 'All time'}</option>
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {monthName(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="button primary" onClick={() => setDialog('entry')}>
+                <Icon name="plus" size={18} />
+                New entry
+              </button>
             </div>
-          </>
-        )}
-      </main>
-      <footer className="wrap footer">
-        <p>
-          {user
-            ? 'These records are visible only to your account. This is a student project, so do not enter sensitive information.'
-            : 'Shared demo with sample data. Anyone with the link can edit it. Sign in for a ledger of your own.'}
-        </p>
-      </footer>
+          )}
+        </div>
+        <main>
+          {loading ? <Loading /> : loadError ? <ErrorMessage message={loadError} onRetry={load} /> : pages[view]()}
+        </main>
+        <footer className="footer">
+          <p>
+            {user
+              ? 'These records are visible only to your account. This is a student project, so do not enter sensitive information.'
+              : 'Shared demo with sample data. Anyone with the link can edit it. Sign in for a ledger of your own.'}
+          </p>
+        </footer>
+      </div>
 
       {editing && (
         <Modal title="Edit entry" onClose={() => setEditing(null)}>
@@ -302,26 +438,17 @@ export default function App() {
           <AuthForm onSignedIn={(next) => switchUser(next, `Signed in as ${next.user.username}`)} />
         </Modal>
       )}
+      {dialog === 'entry' && (
+        <Modal title="Add an entry" onClose={() => setDialog('')}>
+          <ExpenseForm onSubmit={addExpense} onCancel={() => setDialog('')} submitLabel="Add entry" />
+        </Modal>
+      )}
       {dialog === 'reminder' && (
         <Modal title="Add a monthly reminder" onClose={() => setDialog('')}>
           <ExpenseForm onSubmit={addReminder} onCancel={() => setDialog('')} submitLabel="Save reminder" dateLabel="Next due date" />
         </Modal>
       )}
-      {dialog === 'report' && (
-        <Modal title="Monthly report" onClose={() => setDialog('')}>
-          <MonthlyReport
-            expenses={expenses}
-            budgets={budgets}
-            months={reportMonths}
-            initial={month || thisMonth}
-            onDownload={(report) => exportCSV(report.items, report.month)}
-          />
-          <button type="button" className="button report-close" onClick={() => setDialog('')}>
-            Close
-          </button>
-        </Modal>
-      )}
       <Toast message={toast} />
-    </>
+    </div>
   );
 }

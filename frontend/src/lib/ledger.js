@@ -143,3 +143,19 @@ export function monthReport(expenses, month) {
 
 /** Days from `today` until `date`: negative when it is overdue. */
 export const daysUntil = (date, today = todayISO()) => Math.round((utcDate(date) - utcDate(today)) / 86_400_000);
+
+/** Running total of spending for each day of a month, up to today or the last recorded day. */
+export function dailySpend(expenses, month, today = todayISO()) {
+  const spent = inMonth(expenses, month).filter((i) => i.type === 'Expense');
+  const [year, number] = month.split('-').map(Number);
+  let last = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  if (today.startsWith(month)) {
+    last = Math.max(Number(today.slice(8)), ...spent.map((i) => Number(i.date.slice(8))));
+  }
+  let paisa = 0;
+  return Array.from({ length: last }, (_, index) => {
+    const date = `${month}-${String(index + 1).padStart(2, '0')}`;
+    for (const item of spent) if (item.date === date) paisa += Math.round(item.amount * 100);
+    return { date, total: paisa / 100 };
+  });
+}
