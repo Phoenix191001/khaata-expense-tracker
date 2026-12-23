@@ -8,8 +8,10 @@ export const VIEWS = [
   { id: 'reports', label: 'Reports', icon: 'report' },
 ];
 
+const ADMIN = { id: 'admin', label: 'Admin', icon: 'shield' };
+
 /** Slim icon rail. Names appear on hover and focus, and always on small screens. */
-export default function Sidebar({ view }) {
+export default function Sidebar({ view, admin }) {
   return (
     <aside className="sidebar">
       <span className="brand-mark" aria-hidden="true">
@@ -17,8 +19,8 @@ export default function Sidebar({ view }) {
       </span>
       <nav aria-label="Main">
         <ul>
-          {VIEWS.map((item) => (
-            <li key={item.id}>
+          {(admin ? [...VIEWS, ADMIN] : VIEWS).map((item) => (
+            <li key={item.id} className={`nav-${item.id}`}>
               <a href={`#${item.id}`} aria-current={view === item.id ? 'page' : undefined}>
                 <Icon name={item.icon} size={24} />
                 <span className="nav-label">{item.label}</span>

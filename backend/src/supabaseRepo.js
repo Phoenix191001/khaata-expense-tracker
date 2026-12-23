@@ -4,6 +4,7 @@ const TABLE = 'expenses';
 const COLUMNS = 'id, title, amount, category, date, type, created_at, updated_at';
 const PAGE = 1000; // Supabase returns at most 1000 rows per request
 
+const ACCOUNT = 'id, username, role, password_hash';
 const PLAN = 'id, title, amount, category, type, next_date, day_of_month';
 
 const unwrap = ({ data, error }) => {
@@ -63,12 +64,36 @@ export function createSupabaseRepo({ url, key, apiSecret }) {
 
     /** Returns null when the username is taken. */
     async createUser(username, password_hash) {
-      const { data, error } = await db.from('users').insert({ username, password_hash }).select('id, username').single();
+      const { data, error } = await db.from('users').insert({ username, password_hash }).select(ACCOUNT).single();
       if (error?.code === '23505') return null;
       return unwrap({ data, error });
     },
     async findUser(username) {
-      return unwrap(await db.from('users').select('id, username, password_hash').eq('username', username).maybeSingle());
+      return unwrap(await db.from('users').select(ACCOUNT).eq('username', username).maybeSingle());
+    },
+    async getUser(id) {
+      return unwrap(await db.from('users').select(ACCOUNT).eq('id', id).maybeSingle());
+    },
+    async setPassword(id, password_hash) {
+      return unwrap(await db.from('users').update({ password_hash }).eq('id', id).select(ACCOUNT).single());
+    },
+
+    /** Every account with its number of entries, oldest first. Never returns password hashes. */
+    async listUsers() {
+      const users = [];
+      for (let start = 0; ; start += PAGE) {
+        const query = db.from('users').select('id, username, role, created_at, expenses(count)').order('id');
+        const page = unwrap(await query.range(start, start + PAGE - 1));
+        users.push(...page.map(({ expenses, ...user }) => ({ ...user, entries: expenses[0]?.count ?? 0 })));
+        if (page.length < PAGE) return users;
+      }
+    },
+    async setRole(id, role) {
+      return unwrap(await db.from('users').update({ role }).eq('id', id).select('id, username, role').maybeSingle());
+    },
+    /** The database deletes the account's entries, budgets and reminders with it. */
+    async removeUser(id) {
+      return unwrap(await db.from('users').delete().eq('id', id).select('id')).length > 0;
     },
 
     async listBudgets(userId) {

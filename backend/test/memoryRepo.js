@@ -5,6 +5,7 @@ export function createMemoryRepo(seed = []) {
   const plans = new Map();
   const budgets = new Map(); // key: "user:category"
   const users = new Map();
+  const byId = (id) => [...users.values()].find((u) => u.id === id) ?? null;
   const mine = (map, userId, id) => (map.get(id)?.user_id === userId ? map.get(id) : null);
   const view = (row) => {
     if (!row) return null;
@@ -46,12 +47,31 @@ export function createMemoryRepo(seed = []) {
     },
     async createUser(username, password_hash) {
       if (users.has(username)) return null;
-      const user = { id: nextId++, username, password_hash };
+      const user = { id: nextId++, username, password_hash, role: 'user' };
       users.set(username, user);
-      return { id: user.id, username };
+      return user;
     },
     async findUser(username) {
       return users.get(username) ?? null;
+    },
+    async getUser(id) {
+      return byId(id);
+    },
+    async setPassword(id, password_hash) {
+      return Object.assign(byId(id), { password_hash });
+    },
+    async listUsers() {
+      return [...users.values()].map(({ password_hash, ...user }) => ({
+        ...user,
+        entries: [...rows.values()].filter((r) => r.user_id === user.id).length,
+      }));
+    },
+    async setRole(id, role) {
+      const user = byId(id);
+      return user && { id, username: user.username, role: (user.role = role) };
+    },
+    async removeUser(id) {
+      return users.delete(byId(id)?.username);
     },
     async listBudgets(userId) {
       return [...budgets.values()].filter((b) => b.user_id === userId).map(view);

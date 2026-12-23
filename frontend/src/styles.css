@@ -88,7 +88,9 @@ button:disabled { cursor: wait; opacity: 0.65; }
 .brand .icon { display: none; color: var(--accent); }
 .round, .account { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.75rem; border: 1px solid var(--paper); border-radius: 999px; background: var(--paper); color: var(--ink); }
 .round { width: 2.75rem; }
+a.account, a.button { text-decoration: none; }
 .account { padding-inline: 1rem; font-weight: 700; font-size: 0.875rem; }
+.account .button-label { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .round:hover, .account:hover { border-color: var(--accent); }
 .dot-badge { position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.25rem; padding-inline: 0.3rem; border-radius: 999px; background: var(--fill); color: #fff; font-size: 0.75rem; font-weight: 800; text-align: center; }
 .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 0.9rem; margin-bottom: 1.4rem; }
@@ -230,8 +232,9 @@ input:not([type='radio']), select { width: 100%; min-height: 2.7rem; margin-top:
 .segmented .on.expense { background: #be123c; color: #fff; }
 .segmented .on.income { background: #047857; color: #fff; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; }
+a.button { color: var(--ink); }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem; min-height: 2.7rem; background: var(--paper); border: 1px solid var(--field); border-radius: 999px; padding: 0.5rem 1.1rem; font-weight: 700; }
-.button.primary { background: var(--fill); border-color: var(--fill); color: #fff; }
+.button.primary, a.button.primary { background: var(--fill); border-color: var(--fill); color: #fff; }
 .button.danger { background: #be123c; border-color: #be123c; color: #fff; }
 .form .button.primary { flex: 1; }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; }
@@ -263,6 +266,26 @@ input:not([type='radio']), select { width: 100%; min-height: 2.7rem; margin-top:
 .state { display: grid; justify-items: center; gap: 0.75rem; padding: 5rem 1rem; text-align: center; }
 .spinner { width: 2.25rem; height: 2.25rem; border: 4px solid var(--rule); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Log in and sign up */
+.auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.1rem; padding: 1.1rem; }
+.auth-side { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: 28px; background: var(--fill); color: #fff; }
+.auth-side .brand { margin-bottom: auto; font-size: 1.5rem; }
+.auth-side .brand .icon { display: block; color: inherit; }
+.auth-side .waves { opacity: 0.2; }
+.auth-side > p:last-child { max-width: 24rem; font-size: 1.05rem; }
+.auth-pitch { max-width: 24rem; font-size: clamp(1.8rem, 4vw, 3.2rem); font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; }
+.auth-main { align-self: center; justify-self: center; width: 100%; max-width: 27rem; padding: 1rem; gap: 0.35rem; }
+.auth-main .form { margin-top: 1rem; }
+.auth-tabs { justify-self: start; display: flex; gap: 0.15rem; margin-bottom: 1.25rem; padding: 0.25rem; border-radius: 99px; background: var(--paper); }
+.auth-tabs a { padding: 0.55rem 1.3rem; border-radius: 99px; color: var(--ink); text-decoration: none; }
+.auth-tabs a[aria-current] { background: var(--fill); color: #fff; }
+.auth-guest { display: grid; gap: 0.5rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); text-align: center; }
+.password { position: relative; }
+.password .link-button { position: absolute; top: 0; right: 0; font-size: 0.8125rem; }
+.account-panel .actions { margin-top: 1rem; }
+.accounts { margin-top: 0.75rem; }
+.accounts .entry { grid-template-columns: auto minmax(0, 1fr) 5rem 13rem; }
+.accounts .entry-actions, .accounts .you { justify-content: flex-end; text-align: right; }
 .steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.5rem; }
 .modal { width: min(27rem, 100% - 2rem); border: 1px solid var(--rule); border-radius: 20px; background: var(--paper); color: var(--ink); padding: 1.4rem; box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45); }
 .install .button-label { display: none; }
@@ -296,6 +319,11 @@ input:not([type='radio']), select { width: 100%; min-height: 2.7rem; margin-top:
   .utility .brand .icon { display: block; }
   .utility .round, .utility .account { background: var(--tile); }
 }
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .sidebar nav a { padding-inline: 0.9rem; }
+  a.account[href='#account'] { width: 2.75rem; padding: 0; }
+  .account[href='#account'] .button-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 /* Small screens: the rail becomes a bar at the bottom, with names */
 @media (max-width: 880px) {
   .app { display: block; }
@@ -306,6 +334,8 @@ input:not([type='radio']), select { width: 100%; min-height: 2.7rem; margin-top:
   .sidebar nav li { flex: 1; min-width: 0; }
   .sidebar nav a { width: 100%; height: 3.3rem; align-content: center; gap: 0.1rem; }
   .nav-label { position: static; opacity: 1; padding: 0; background: none; color: inherit; font-size: 0.6875rem; }
+  .auth-page { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0.85rem; }
+  .auth-side .brand { margin-bottom: 0.5rem; }
   .content { padding-bottom: 5rem; }
   .toast-area { bottom: 5rem; }
 }
@@ -320,12 +350,16 @@ input:not([type='radio']), select { width: 100%; min-height: 2.7rem; margin-top:
   .entry .badge-icon { width: 2.5rem; height: 2.5rem; grid-row: 1 / 3; }
   .entry .entry-main { grid-row: 1 / 3; }
   .entry .chip { grid-column: 3; justify-self: end; }
+  .accounts .entry { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .accounts .you { grid-column: 2 / -1; }
   .entry-actions { grid-column: 2 / -1; justify-content: flex-end; margin-top: 0.4rem; }
   .topbar-actions { width: 100%; }
   .topbar-actions label { flex: 1; }
   .next-row { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
+  .nav-admin { display: none; } /* six names do not fit; the account page links to it */
+  .auth-side > p:last-child { display: none; }
   .account { width: 2.75rem; padding: 0; }
   .account .button-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .utility { gap: 0.35rem; }

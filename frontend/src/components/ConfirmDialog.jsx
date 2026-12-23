@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
-import { money, shortDate } from '../lib/ledger.js';
 
-export default function ConfirmDialog({ expense, onConfirm, onClose }) {
+/** Asks before something that is hard to undo. The children explain what will happen. */
+export default function ConfirmDialog({ title, confirmLabel, cancelLabel = 'Keep it', onConfirm, onClose, children }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
 
@@ -18,10 +18,8 @@ export default function ConfirmDialog({ expense, onConfirm, onClose }) {
   }
 
   return (
-    <Modal title="Delete this entry?" onClose={onClose}>
-      <p>
-        <strong>{expense.title}</strong>, {money(expense.amount)} on {shortDate(expense.date)}. This cannot be undone.
-      </p>
+    <Modal title={title} onClose={onClose}>
+      <p>{children}</p>
       {failure && (
         <p className="form-error" role="alert">
           {failure}
@@ -29,10 +27,10 @@ export default function ConfirmDialog({ expense, onConfirm, onClose }) {
       )}
       <div className="actions">
         <button type="button" className="button danger" onClick={confirm} disabled={busy}>
-          {busy ? 'Deleting…' : 'Delete entry'}
+          {busy ? 'Please wait…' : confirmLabel}
         </button>
         <button type="button" className="button" onClick={onClose} autoFocus>
-          Keep it
+          {cancelLabel}
         </button>
       </div>
     </Modal>

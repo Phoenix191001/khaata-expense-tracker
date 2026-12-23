@@ -11,7 +11,9 @@ import ExpenseList from './components/ExpenseList.jsx';
 import Modal from './components/Modal.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
 import { ErrorMessage, Loading, Toast } from './components/Status.jsx';
-import AuthForm from './components/AuthForm.jsx';
+import AuthPage from './components/AuthPage.jsx';
+import AccountPage from './components/AccountPage.jsx';
+import AdminPage from './components/AdminPage.jsx';
 import Budgets from './components/Budgets.jsx';
 import Reminders from './components/Reminders.jsx';
 import MonthlyReport from './components/MonthlyReport.jsx';
@@ -25,8 +27,10 @@ import {
   inMonth,
   inPeriod,
   monthName,
+  money,
   monthsIn,
   periodLabel,
+  shortDate,
   toCSV,
   todayISO,
   totals,
@@ -34,14 +38,26 @@ import {
 
 const NO_FILTERS = { search: '', category: '', type: '', month: '', from: '', to: '', sort: 'newest' };
 
+const TITLES = {
+  ...Object.fromEntries(VIEWS.map((v) => [v.id, v.label])),
+  account: 'Your account',
+  admin: 'Admin',
+  login: 'Log in',
+  signup: 'Sign up',
+};
 const viewFromHash = () => {
   const id = window.location.hash.slice(1);
-  return VIEWS.some((v) => v.id === id) ? id : 'overview';
+  return Object.hasOwn(TITLES, id) ? id : 'overview';
+};
+/** Guests get the login page instead of account pages; the login page is not shown to someone logged in. */
+const allowedView = (view, user) => {
+  if (user) return view === 'login' || view === 'signup' ? 'overview' : view;
+  return view === 'account' || view === 'admin' ? 'login' : view;
 };
 
 /** onViewMode is null when the app is already inside the mobile view. */
 export default function App({ viewMode, onViewMode }) {
-  const [view, setView] = useState(viewFromHash);
+  const [address, setAddress] = useState(viewFromHash);
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -53,10 +69,11 @@ export default function App({ viewMode, onViewMode }) {
   const [width, setWidth] = useState(window.innerWidth);
 
   const [user, setUser] = useState(() => session.read()?.user || null);
+  const view = allowedView(address, user);
   const [budgets, setBudgets] = useState([]);
   const [reminders, setReminders] = useState([]);
-  const [dialog, setDialog] = useState(''); // 'auth', 'entry' or 'reminder'
-  // Only the newest load may update the screen (the user can sign in or out mid-request).
+  const [dialog, setDialog] = useState(''); // 'entry' or 'reminder'
+  // Only the newest load may update the screen (the user can log in or out mid-request).
   const latest = useRef(0);
 
   const load = useCallback(async () => {
@@ -94,8 +111,39 @@ export default function App({ viewMode, onViewMode }) {
   );
 
   useEffect(() => {
-    whenSessionExpires(() => switchUser(null, 'Your session has ended. Please sign in again.'));
+    whenSessionExpires(() => switchUser(null, 'Your session has ended. Please log in again.'));
   }, [switchUser]);
+
+  // An admin may have changed this account's role since the last visit.
+  useEffect(() => {
+    const saved = session.read();
+    if (!saved) return;
+    api
+      .me()
+      .then((fresh) => {
+        if (session.read()?.token !== saved.token) return;
+        session.save({ ...saved, user: fresh.user });
+        setUser(fresh.user);
+      })
+      .catch(() => {}); // the ledger request reports connection problems
+  }, []);
+
+  function logIn(next) {
+    const start = next.user.role === 'admin' ? 'admin' : 'overview';
+    window.location.hash = start;
+    setAddress(start);
+    switchUser(next, `Logged in as ${next.user.username}`);
+  }
+
+  function logOut() {
+    window.location.hash = 'login';
+    setAddress('login');
+    switchUser(null, 'You are logged out');
+  }
+
+  useEffect(() => {
+    document.title = view === 'overview' ? 'Khaata' : `${TITLES[view]} | Khaata`;
+  }, [view]);
 
   // Fetch the records when the app first loads.
   useEffect(() => {
@@ -105,7 +153,7 @@ export default function App({ viewMode, onViewMode }) {
   // Each page has its own address (#budgets), so reload and the back button work.
   useEffect(() => {
     const follow = () => {
-      setView(viewFromHash());
+      setAddress(viewFromHash());
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', follow);
@@ -359,9 +407,41 @@ export default function App({ viewMode, onViewMode }) {
     ),
   };
 
+  // Pages that do not need the ledger to be loaded.
+  let ownPage = null;
+  if (view === 'account') {
+    const keep = (next) => {
+      session.save(next);
+      setToast('Password changed');
+    };
+    ownPage = <AccountPage user={user} onSession={keep} onLogOut={logOut} />;
+  }
+  if (view === 'admin') {
+    ownPage =
+      user.role === 'admin' ? (
+        <AdminPage user={user} onMessage={setToast} />
+      ) : (
+        <section className="panel empty">
+          <p>Only admins can open this page.</p>
+          <a className="button primary" href="#overview">
+            Go to your overview
+          </a>
+        </section>
+      );
+  }
+
+  if (view === 'login' || view === 'signup') {
+    return (
+      <>
+        <AuthPage creating={view === 'signup'} onLoggedIn={logIn} />
+        <Toast message={toast} />
+      </>
+    );
+  }
+
   return (
     <div className="app">
-      <Sidebar view={view} />
+      <Sidebar view={view} admin={user?.role === 'admin'} />
       <div className="content">
         <header className="utility">
           <p className="brand">
@@ -393,14 +473,10 @@ export default function App({ viewMode, onViewMode }) {
           >
             <Icon name={theme === 'dark' ? 'sun' : 'theme'} />
           </button>
-          <button
-            type="button"
-            className="account"
-            onClick={() => (user ? switchUser(null, 'Signed out. Showing the shared demo.') : setDialog('auth'))}
-          >
-            <Icon name="user" />
-            <span className="button-label">{user ? 'Sign out' : 'Sign in'}</span>
-          </button>
+          <a className="account" href={user ? '#account' : '#login'} title={user ? 'Your account' : undefined}>
+            <Icon name={user?.role === 'admin' ? 'shield' : 'user'} />
+            <span className="button-label">{user ? user.username : 'Log in'}</span>
+          </a>
         </header>
         <div className="topbar">
           <div>
@@ -412,10 +488,10 @@ export default function App({ viewMode, onViewMode }) {
                 <p className="lead">Here’s your financial overview.</p>
               </>
             ) : (
-              <h1>{VIEWS.find((v) => v.id === view).label}</h1>
+              <h1>{TITLES[view]}</h1>
             )}
           </div>
-          {!loading && !loadError && (
+          {!ownPage && !loading && !loadError && (
             <div className="topbar-actions">
               <label>
                 <span className="sr-only">Period</span>
@@ -436,13 +512,13 @@ export default function App({ viewMode, onViewMode }) {
           )}
         </div>
         <main>
-          {loading ? <Loading /> : loadError ? <ErrorMessage message={loadError} onRetry={load} /> : pages[view]()}
+          {ownPage ? ownPage : loading ? <Loading /> : loadError ? <ErrorMessage message={loadError} onRetry={load} /> : pages[view]()}
         </main>
         <footer className="footer">
           <p>
             {user
               ? 'These records are visible only to your account. This is a student project, so do not enter sensitive information.'
-              : 'Shared demo with sample data. Anyone with the link can edit it. Sign in for a ledger of your own.'}
+              : 'Shared demo with sample data. Anyone with the link can edit it. Log in for a ledger of your own.'}
           </p>
           <p>
             {viewMode === 'desktop'
@@ -463,12 +539,14 @@ export default function App({ viewMode, onViewMode }) {
         </Modal>
       )}
       {deleting && (
-        <ConfirmDialog expense={deleting} onConfirm={deleteExpense} onClose={() => setDeleting(null)} />
-      )}
-      {dialog === 'auth' && (
-        <Modal title="Your account" onClose={() => setDialog('')}>
-          <AuthForm onSignedIn={(next) => switchUser(next, `Signed in as ${next.user.username}`)} />
-        </Modal>
+        <ConfirmDialog
+          title="Delete this entry?"
+          confirmLabel="Delete entry"
+          onConfirm={deleteExpense}
+          onClose={() => setDeleting(null)}
+        >
+          <strong>{deleting.title}</strong>, {money(deleting.amount)} on {shortDate(deleting.date)}. This cannot be undone.
+        </ConfirmDialog>
       )}
       {dialog === 'entry' && (
         <Modal title="Add an entry" onClose={() => setDialog('')}>

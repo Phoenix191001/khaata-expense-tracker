@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-/** The signed-in user and token, or null for the shared demo ledger. */
+/** The logged-in user and token, or null for the shared demo ledger. */
 export const session = {
   read() {
     try {
@@ -24,7 +24,7 @@ export const session = {
       if (value) localStorage.setItem(STORE, JSON.stringify(value));
       else localStorage.removeItem(STORE);
     } catch {
-      /* storage can be blocked: the sign-in then lasts until the page closes */
+      /* storage can be blocked: the login then lasts until the page closes */
     }
     token = value?.token || null;
   },
@@ -38,7 +38,7 @@ export const whenSessionExpires = (handler) => {
 async function request(path, { method = 'GET', body } = {}) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
-  if (token && !path.startsWith('/auth/')) headers.Authorization = `Bearer ${token}`;
+  if (token && path !== '/auth/login' && path !== '/auth/register') headers.Authorization = `Bearer ${token}`;
   let response;
   try {
     response = await fetch(`${BASE}/api${path}`, {
@@ -64,8 +64,15 @@ export const api = {
   update: (id, expense) => request(`/expenses/${id}`, { method: 'PUT', body: expense }),
   remove: (id) => request(`/expenses/${id}`, { method: 'DELETE' }),
 
-  signIn: (body) => request('/auth/login', { method: 'POST', body }),
+  logIn: (body) => request('/auth/login', { method: 'POST', body }),
   register: (body) => request('/auth/register', { method: 'POST', body }),
+
+  me: () => request('/auth/me'),
+  changePassword: (body) => request('/auth/password', { method: 'PUT', body }),
+
+  accounts: () => request('/admin/users'),
+  setRole: (id, role) => request(`/admin/users/${id}`, { method: 'PATCH', body: { role } }),
+  removeAccount: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
 
   budgets: () => request('/budgets'),
   setBudget: (category, amount) => request(`/budgets/${category}`, { method: 'PUT', body: { amount } }),

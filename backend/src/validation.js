@@ -98,6 +98,9 @@ export function validateBudget(category, body) {
 
 const username = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
 
+export const validatePassword = (value) =>
+  typeof value === 'string' && value.length >= 8 && value.length <= 72 ? '' : 'Password must be 8 to 72 characters';
+
 export function validateCredentials(body) {
   const errors = {};
   const name = username(body?.username);
@@ -105,9 +108,8 @@ export function validateCredentials(body) {
   if (!/^[a-z0-9_.-]{3,30}$/.test(name)) {
     errors.username = 'Username must be 3 to 30 letters, numbers, dots, dashes or underscores';
   }
-  if (typeof password !== 'string' || password.length < 8 || password.length > 72) {
-    errors.password = 'Password must be 8 to 72 characters';
-  }
+  const problem = validatePassword(password);
+  if (problem) errors.password = problem;
   return Object.keys(errors).length ? { errors } : { data: { username: name, password } };
 }
 
