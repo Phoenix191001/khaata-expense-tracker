@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+venv/
+.venv/
+
+# secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# build output and tooling
+dist/
+build/
+coverage/
+.vercel/
+*.log
+.DS_Store
