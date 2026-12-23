@@ -15,6 +15,9 @@ import AuthForm from './components/AuthForm.jsx';
 import Budgets from './components/Budgets.jsx';
 import Reminders from './components/Reminders.jsx';
 import MonthlyReport from './components/MonthlyReport.jsx';
+import InstallButton from './components/InstallButton.jsx';
+import { layoutFor, nextView } from './lib/device.js';
+import { applyTheme, readTheme, saveTheme } from './lib/theme.js';
 import { api, session, whenSessionExpires } from './lib/api.js';
 import {
   applyFilters,
@@ -29,24 +32,15 @@ import {
   totals,
 } from './lib/ledger.js';
 
-const THEME_KEY = 'khaata-design';
 const NO_FILTERS = { search: '', category: '', type: '', month: '', from: '', to: '', sort: 'newest' };
-
-/** Light is the main look; a visitor's own choice is remembered. */
-function initialTheme() {
-  try {
-    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
-  } catch {
-    return 'light'; // storage can be blocked
-  }
-}
 
 const viewFromHash = () => {
   const id = window.location.hash.slice(1);
   return VIEWS.some((v) => v.id === id) ? id : 'overview';
 };
 
-export default function App() {
+/** onViewMode is null when the app is already inside the mobile view. */
+export default function App({ viewMode, onViewMode }) {
   const [view, setView] = useState(viewFromHash);
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -55,7 +49,8 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [toast, setToast] = useState('');
-  const [theme, setTheme] = useState(initialTheme);
+  const [theme, setTheme] = useState(readTheme);
+  const [width, setWidth] = useState(window.innerWidth);
 
   const [user, setUser] = useState(() => session.read()?.user || null);
   const [budgets, setBudgets] = useState([]);
@@ -117,20 +112,20 @@ export default function App() {
     return () => window.removeEventListener('hashchange', follow);
   }, []);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0b1a38' : '#f0f0f2';
-  }, [theme]);
+  useEffect(() => applyTheme(theme), [theme]);
 
   function switchTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* not important if it cannot be saved */
-    }
+    saveTheme(next);
   }
+
+  // Follow the screen when the window is resized or the device is turned.
+  useEffect(() => {
+    const measure = () => setWidth(window.innerWidth);
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -278,6 +273,8 @@ export default function App() {
     />
   );
 
+  const otherView = onViewMode && nextView(viewMode, width, window.matchMedia('(pointer: coarse)').matches);
+
   const pages = {
     overview: () => (
       <>
@@ -371,6 +368,18 @@ export default function App() {
             <Icon name="logo" size={28} />
             Khaata
           </p>
+          {onViewMode && <InstallButton />}
+          {otherView && (
+            <button
+              type="button"
+              className="round"
+              onClick={() => onViewMode(otherView.mode)}
+              aria-label={otherView.label}
+              title={otherView.label}
+            >
+              <Icon name={otherView.label === 'Mobile view' ? 'phone' : 'desktop'} />
+            </button>
+          )}
           <a className="round" href="#reminders" aria-label={`Reminders, ${due} due within 7 days`}>
             <Icon name="bell" />
             {due > 0 && <span className="dot-badge">{due}</span>}
@@ -390,7 +399,7 @@ export default function App() {
             onClick={() => (user ? switchUser(null, 'Signed out. Showing the shared demo.') : setDialog('auth'))}
           >
             <Icon name="user" />
-            {user ? 'Sign out' : 'Sign in'}
+            <span className="button-label">{user ? 'Sign out' : 'Sign in'}</span>
           </button>
         </header>
         <div className="topbar">
@@ -434,6 +443,11 @@ export default function App() {
             {user
               ? 'These records are visible only to your account. This is a student project, so do not enter sensitive information.'
               : 'Shared demo with sample data. Anyone with the link can edit it. Sign in for a ledger of your own.'}
+          </p>
+          <p>
+            {viewMode === 'desktop'
+              ? 'Showing the desktop view.'
+              : `Showing the ${layoutFor(width)} layout, chosen for your screen size.`}
           </p>
         </footer>
       </div>

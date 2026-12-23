@@ -16,7 +16,9 @@ The browser talks only to the API. Only the API talks to the database.
 - Validation in the browser and again on the server
 - Optional accounts: each signed-in user sees only their own records (without signing in you use a shared demo)
 - Monthly budgets per category, recurring payment reminders, date-range filter and monthly reports
-- Loading and error states, light and dark mode, works on phones
+- Loading and error states, light and dark mode
+- Layout chosen automatically for phones, tablets and computers, with a button for mobile or desktop view
+- Can be installed on a phone or computer (web app manifest)
 
 ## Run it locally
 
