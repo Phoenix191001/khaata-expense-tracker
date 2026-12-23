@@ -361,7 +361,10 @@ export default function App() {
       <Sidebar view={view} />
       <div className="content">
         <header className="utility">
-          <p className="brand">Khaata</p>
+          <p className="brand">
+            <Icon name="logo" size={28} />
+            Khaata
+          </p>
           <a className="round" href="#reminders" aria-label={`Reminders, ${due} due within 7 days`}>
             <Icon name="bell" />
             {due > 0 && <span className="dot-badge">{due}</span>}
@@ -388,7 +391,9 @@ export default function App() {
           <div>
             {view === 'overview' ? (
               <>
-                <h1>Hi {user ? user.username : 'there'},</h1>
+                <h1>
+                  Hi <span>{user ? user.username : 'there'}</span>,
+                </h1>
                 <p className="lead">Here’s your financial overview.</p>
               </>
             ) : (
