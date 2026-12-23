@@ -4,6 +4,9 @@ Full-stack CRUD app: **React (Vite)** frontend, **Node.js + Express** REST API, 
 
 The browser talks only to the API. Only the API talks to the database.
 
+**Live app:** https://khaata-web-two.vercel.app  
+**Live API:** https://khaata-api.vercel.app/api/expenses
+
 ## Features
 
 - List, add, edit (pre-filled dialog) and delete (with confirmation)
