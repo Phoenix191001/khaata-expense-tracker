@@ -45,9 +45,10 @@ const TITLES = {
   login: 'Log in',
   signup: 'Sign up',
 };
+/** The plain address opens the sign-up page (or the overview for someone already logged in). */
 const viewFromHash = () => {
   const id = window.location.hash.slice(1);
-  return Object.hasOwn(TITLES, id) ? id : 'overview';
+  return Object.hasOwn(TITLES, id) ? id : 'signup';
 };
 /** Guests get the login page instead of account pages; the login page is not shown to someone logged in. */
 const allowedView = (view, user) => {
@@ -111,7 +112,10 @@ export default function App({ viewMode, onViewMode }) {
   );
 
   useEffect(() => {
-    whenSessionExpires(() => switchUser(null, 'Your session has ended. Please log in again.'));
+    whenSessionExpires(() => {
+      setAddress((current) => (current === 'signup' ? 'login' : current)); // they already have an account
+      switchUser(null, 'Your session has ended. Please log in again.');
+    });
   }, [switchUser]);
 
   // An admin may have changed this account's role since the last visit.

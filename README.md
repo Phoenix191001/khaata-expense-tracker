@@ -14,7 +14,7 @@ The browser talks only to the API. Only the API talks to the database.
 - Filter by category, type and month; search by title; sort by date or amount
 - Spending by category and month-by-month chart, CSV download
 - Validation in the browser and again on the server
-- One login and sign-up page for users and admins, or continue as a guest with the shared demo
+- Opens on the sign-up page; one login and sign-up page for users and admins, or continue as a guest with the shared demo
 - Each user sees only their own records, and can change their password
 - Admin page: list accounts, make or remove admins, delete accounts (admins never see other people's entries)
 - Monthly budgets per category, recurring payment reminders, date-range filter and monthly reports

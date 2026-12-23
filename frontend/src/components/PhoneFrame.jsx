@@ -10,7 +10,7 @@ export default function PhoneFrame({ onClose }) {
 
   function close() {
     // Stay on the page that was open in the phone.
-    window.history.replaceState(null, '', frame.current.contentWindow.location.hash || '#overview');
+    window.history.replaceState(null, '', `/${frame.current.contentWindow.location.hash}`);
     onClose();
   }
 
