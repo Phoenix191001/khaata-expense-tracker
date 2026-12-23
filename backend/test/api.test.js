@@ -7,7 +7,7 @@ import { createMemoryRepo } from './memoryRepo.js';
 const valid = { title: 'Lunch', amount: 350, category: 'Food', date: '2026-12-01', type: 'Expense' };
 const ORIGIN = 'http://localhost:5173';
 const makeApp = (repo = createMemoryRepo([valid])) =>
-  createApp({ repo, origins: [ORIGIN], rateLimitPerMinute: 10_000 });
+  createApp({ repo, origins: [ORIGIN], rateLimitPerMinute: 10_000, attemptsPerMinute: 1000, tokenSecret: 'test-secret' });
 
 test('GET /api/expenses returns all records with 200', async () => {
   const res = await request(makeApp()).get('/api/expenses').expect(200);
@@ -26,12 +26,14 @@ test('GET /api/expenses filters by category, type, search and date', async () =>
   await request(app).get('/api/expenses?category=Food&category=Bills').expect(400);
 });
 
-test('GET /api/expenses/:id returns 200, or 404 for any id that does not exist', async () => {
+test('GET /api/expenses/:id returns 200, 404 if missing, 400 if the id is invalid', async () => {
   const app = makeApp();
   const res = await request(app).get('/api/expenses/1').expect(200);
   assert.equal(res.body.title, 'Lunch');
-  for (const id of ['999', 'abc', '0', '-1', '1.5', '99999999999999999999']) {
-    await request(app).get(`/api/expenses/${id}`).expect(404, { message: 'Expense not found' });
+  await request(app).get('/api/expenses/999').expect(404, { message: 'Expense not found' });
+  for (const id of ['abc', '0', '-1', '1.5', '99999999999999999999']) {
+    const bad = await request(app).get(`/api/expenses/${id}`).expect(400);
+    assert.equal(bad.body.message, 'The id must be a positive whole number');
   }
 });
 
@@ -83,7 +85,7 @@ test('PUT replaces (200), PATCH changes some fields (200), with 400 and 404 case
   await request(app).patch('/api/expenses/1').send({ amount: -1 }).expect(400);
   await request(app).patch('/api/expenses/1').send({}).expect(400);
   await request(app).put('/api/expenses/999').send(valid).expect(404);
-  await request(app).patch('/api/expenses/abc').send({ title: 'x' }).expect(404);
+  await request(app).patch('/api/expenses/abc').send({ title: 'x' }).expect(400);
 });
 
 test('DELETE returns 200 once, then 404', async () => {

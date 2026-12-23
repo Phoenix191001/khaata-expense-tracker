@@ -3,8 +3,11 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { expenseRoutes } from './routes.js';
+import { authenticate, authRoutes, createTokens } from './auth.js';
+import { budgetRoutes, recurringRoutes } from './planRoutes.js';
 
-export function createApp({ repo, origins = [], rateLimitPerMinute = 200 }) {
+export function createApp({ repo, origins = [], rateLimitPerMinute = 200, tokenSecret, attemptsPerMinute }) {
+  const tokens = createTokens(tokenSecret);
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Vercel sits one proxy in front of the app
@@ -29,9 +32,13 @@ export function createApp({ repo, origins = [], rateLimitPerMinute = 200 }) {
   app.use(express.json({ limit: '10kb' }));
 
   app.get(['/', '/api/health'], (req, res) => {
-    res.json({ status: 'ok', service: 'khaata-api', endpoints: '/api/expenses' });
+    res.json({ status: 'ok', service: 'khaata-api', endpoints: '/api/expenses, /api/auth, /api/budgets, /api/recurring' });
   });
-  app.use('/api/expenses', expenseRoutes(repo));
+  app.use('/api/auth', authRoutes(repo, tokens, { attemptsPerMinute }));
+  const session = authenticate(tokens);
+  app.use('/api/expenses', session, expenseRoutes(repo));
+  app.use('/api/budgets', session, budgetRoutes(repo));
+  app.use('/api/recurring', session, recurringRoutes(repo));
 
   app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
 

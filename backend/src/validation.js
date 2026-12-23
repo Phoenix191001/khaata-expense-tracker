@@ -83,5 +83,46 @@ export function validateFilters(query) {
     else if (key === 'search' && (value.length > MAX_TITLE || /\p{Cc}/u.test(value))) errors[key] = 'search is not valid';
     else filters[key] = value;
   }
+  if (filters.from && filters.to && filters.from > filters.to) errors.from = 'from must not be after to';
   return Object.keys(errors).length ? { errors } : { filters };
+}
+
+export function validateBudget(category, body) {
+  const errors = {};
+  const name = checks.category(category);
+  const amount = checks.amount(body?.amount);
+  if (name.error) errors.category = name.error;
+  if (amount.error) errors.amount = amount.error;
+  return Object.keys(errors).length ? { errors } : { data: { category: name.value, amount: amount.value } };
+}
+
+const username = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
+
+export function validateCredentials(body) {
+  const errors = {};
+  const name = username(body?.username);
+  const password = body?.password;
+  if (!/^[a-z0-9_.-]{3,30}$/.test(name)) {
+    errors.username = 'Username must be 3 to 30 letters, numbers, dots, dashes or underscores';
+  }
+  if (typeof password !== 'string' || password.length < 8 || password.length > 72) {
+    errors.password = 'Password must be 8 to 72 characters';
+  }
+  return Object.keys(errors).length ? { errors } : { data: { username: name, password } };
+}
+
+export function validateLogin(body) {
+  const name = username(body?.username);
+  const password = body?.password;
+  if (!name || typeof password !== 'string' || !password || password.length > 72 || name.length > 30) {
+    return { errors: { username: 'Enter your username and password' } };
+  }
+  return { data: { username: name, password } };
+}
+
+/** The same day in the following month, or that month's last day if it is shorter. */
+export function nextMonth(date, day) {
+  const [year, month] = date.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, last))).toISOString().slice(0, 10);
 }
